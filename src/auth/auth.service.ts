@@ -1,40 +1,32 @@
-import { HttpStatus, Injectable, UnauthorizedException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
+import { JwtService } from '../jwt/jwt.service';
+import { UserService, safeCmsUser } from '../user/user.service';
 import { CreateAuthDto } from './dto/create-auth.dto';
-import { UpdateAuthDto } from './dto/update-auth.dto';
-import { UserService } from 'src/user/user.service';
 import { LoginDto } from './dto/login.dto';
-import { JwtService } from '@nestjs/jwt';
-import { User } from 'src/interfaces/user.interface';
 
 @Injectable()
 export class AuthService {
-
   constructor(
-    private userService: UserService,
-    private jwtService: JwtService
-  ) { }
+    private readonly users: UserService,
+    private readonly jwt: JwtService,
+  ) {}
 
-  register(createAuthDto: CreateAuthDto) {
-    return this.userService.create(createAuthDto);
+  register(dto: CreateAuthDto) {
+    return this.users.create(dto);
   }
 
-  async login(loginDto: LoginDto) {
-    const data: User = await this.userService.loginUsingUsername(loginDto.username, loginDto.password);
+  async login(dto: LoginDto) {
+    const user = await this.users.loginUsingUsername(
+      dto.username,
+      dto.password,
+    );
+    return {
+      ...(await this.jwt.generateTokens(user)),
+      user: safeCmsUser(user),
+    };
+  }
 
-    if (data) {
-      const payload = {
-        id: data.id,
-        username: data.username,
-        email: data.email,
-        role: data.role
-      }
-
-      const accessToken = await this.jwtService.signAsync(payload);
-
-      return { statusCode: HttpStatus.OK, message: 'Login Success', token: accessToken };
-    } else {
-      throw new UnauthorizedException('Invalid credentials');
-    }
-
+  me(id: number) {
+    return this.users.findOneById(id);
   }
 }

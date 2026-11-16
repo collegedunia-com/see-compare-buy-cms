@@ -1,71 +1,77 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/sequelize';
-import { ActivityLog } from 'src/activity-logs/models/activity-logs.model';
-import { MajorCategory } from 'src/major-category/models/major-category.model';
-import { MinorCategory } from 'src/minor-category/models/minor-category.model';
-import { User } from 'src/user/models/user.model';
-
+import { ModelCtor } from 'sequelize-typescript';
+import { Op } from 'sequelize';
+import { ActivityLog } from '../activity-logs/models/activity-logs.model';
+import { Author } from '../authors/models/author.model';
+import { Blog } from '../blogs/models/blog.model';
+import { Brand } from '../brands/models/brand.model';
+import { MajorCategory } from '../major-category/models/major-category.model';
+import { MinorCategory } from '../minor-category/models/minor-category.model';
+import { WebsiteUser } from '../website-users/models/website-user.model';
 @Injectable()
 export class HomeService {
   constructor(
-    @InjectModel(MajorCategory)
-    private majorCategoryModel: typeof MajorCategory,
-    @InjectModel(MinorCategory)
-    private minorCategoryModel: typeof MinorCategory,
-    @InjectModel(User)
-    private userModel: typeof User,
-    @InjectModel(ActivityLog)
-    private activityLogModel: typeof ActivityLog,
+    @InjectModel(MajorCategory) private readonly majors: typeof MajorCategory,
+    @InjectModel(MinorCategory) private readonly minors: typeof MinorCategory,
+    @InjectModel(Brand) private readonly brands: typeof Brand,
+    @InjectModel(Blog) private readonly blogs: typeof Blog,
+    @InjectModel(Author) private readonly authors: typeof Author,
+    @InjectModel(WebsiteUser) private readonly users: typeof WebsiteUser,
+    @InjectModel(ActivityLog) private readonly activities: typeof ActivityLog,
   ) {}
-
-  async getHomeData() {
-    const activeMajorCategoriesCount = await this.majorCategoryModel.count({
-      where: {
-        is_active: true,
-      },
-    });
-
-    const inactiveMajorCategoriesCount = await this.majorCategoryModel.count({
-      where: {
-        is_active: false,
-      },
-    });
-
-    const activeMinorCategoriesCount = await this.minorCategoryModel.count({
-      where: {
-        is_active: true,
-      },
-    });
-
-    const inactiveMinorCategoriesCount = await this.minorCategoryModel.count({
-      where: {
-        is_active: false,
-      },
-    });
-
-    const last10Activities = await this.activityLogModel.findAll({
+  private async states(model: ModelCtor) {
+    const [active, inactive] = await Promise.all([
+      model.count({ where: { isActive: true } }),
+      model.count({ where: { isActive: false } }),
+    ]);
+    return { active, inactive };
+  }
+  async getHomeData(isAdmin = false) {
+    const [
+      major_categories,
+      minor_categories,
+      brands,
+      blogs,
+      authors,
+      website_users,
+    ] = await Promise.all([
+      this.states(this.majors),
+      this.states(this.minors),
+      this.states(this.brands),
+      this.states(this.blogs),
+      this.authors.count(),
+      isAdmin ? this.users.count() : undefined,
+    ]);
+    const recent_blogs = await this.blogs.findAll({
       limit: 10,
-      order: [['created_at', 'DESC']],
-      attributes: ['id', 'message', 'method', 'created_at', 'ip_address'],
+      order: [['updatedAt', 'DESC']],
+      attributes: ['id', 'title', 'slug', 'isActive', 'updatedAt'],
     });
-
-    const last10Logins = await this.userModel.findAll({
-      limit: 10,
-      order: [['last_login_at', 'DESC']],
-      attributes: ['id', 'name', 'email', 'username', 'last_login_at'],
-    });
-
+    const adminData = isAdmin
+      ? {
+          website_users,
+          last_10_logins: await this.authors.findAll({
+            where: { lastLoginAt: { [Op.ne]: null } },
+            limit: 10,
+            order: [['lastLoginAt', 'DESC']],
+            attributes: ['id', 'name', 'username', 'lastLoginAt'],
+          }),
+          last_10_activities: await this.activities.findAll({
+            limit: 10,
+            order: [['id', 'DESC']],
+            attributes: ['id', 'message', 'method', 'createdAt', 'ip_address'],
+          }),
+        }
+      : {};
     return {
-      major_categories: {
-        active: activeMajorCategoriesCount,
-        inactive: inactiveMajorCategoriesCount,
-      },
-      minor_categories: {
-        active: activeMinorCategoriesCount,
-        inactive: inactiveMinorCategoriesCount,
-      },
-      last_10_logins: last10Logins,
-      last_10_activities: last10Activities,
+      major_categories,
+      minor_categories,
+      brands,
+      blogs,
+      authors,
+      recent_blogs,
+      ...adminData,
     };
   }
 }

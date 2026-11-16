@@ -1,5 +1,12 @@
-import { Column, DataType, Model, Table } from 'sequelize-typescript';
+import {
+  Column,
+  DataType,
+  DefaultScope,
+  Model,
+  Table,
+} from 'sequelize-typescript';
 
+@DefaultScope(() => ({ attributes: { exclude: ['passwordHash'] } }))
 @Table({
   tableName: 'authors',
   underscored: true,
@@ -25,6 +32,28 @@ export class Author extends Model {
 
   @Column({ type: DataType.STRING(2048), allowNull: true })
   declare avatarUrl: string | null;
+
+  @Column({ type: DataType.STRING(100), allowNull: true, unique: true })
+  declare username: string | null;
+
+  @Column({ type: DataType.STRING(255), allowNull: true, unique: true })
+  declare email: string | null;
+
+  @Column({ type: DataType.STRING(255), allowNull: true })
+  declare passwordHash: string | null;
+
+  @Column({
+    type: DataType.ENUM('admin', 'user'),
+    allowNull: false,
+    defaultValue: 'user',
+  })
+  declare role: 'admin' | 'user';
+
+  @Column({ type: DataType.DATE, allowNull: true })
+  declare lastLoginAt: Date | null;
+
+  @Column({ type: DataType.DATE, allowNull: true })
+  declare deactivatedAt: Date | null;
 
   declare createdAt: Date;
   declare updatedAt: Date;

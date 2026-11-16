@@ -1,68 +1,63 @@
 import { NestFactory } from '@nestjs/core';
-import { AppModule } from './app.module';
 import { Logger, ValidationPipe } from '@nestjs/common';
-import { config } from 'dotenv';
+import { AppModule } from './app.module';
 import { WinstonModule } from 'nest-winston';
 import { transports, format } from 'winston';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
-import 'winston-daily-rotate-file'; 
-import * as bodyParser from 'body-parser';
-config();
-
-
+import { ConfigService } from '@nestjs/config';
+import 'winston-daily-rotate-file';
+import * as cookieParser from 'cookie-parser';
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, {
+    bodyParser: false,
     logger: WinstonModule.createLogger({
       transports: [
         new transports.DailyRotateFile({
-          filename: `logs/%DATE%-error.log`, 
-          level: 'error',
+          filename: 'logs/%DATE%-combined.log',
           format: format.combine(format.timestamp(), format.json()),
           datePattern: 'YYYY-MM-DD',
-          zippedArchive: false, 
-          maxFiles: '14d',
-        }),
-        new transports.DailyRotateFile({
-          filename: `logs/%DATE%-combined.log`,
-          format: format.combine(format.timestamp(), format.json()),
-          datePattern: 'YYYY-MM-DD',
-          zippedArchive: false,
-          maxFiles: '7',
+          maxFiles: '7d',
         }),
         new transports.Console({
-         format: format.combine(
-           format.cli(),
-           format.splat(),
-           format.timestamp(),
-           format.printf((info) => {
-             return `${info.timestamp} ${info.level}: ${info.message}`;
-           }),
-          ),
-      }),
+          format: format.combine(format.colorize(), format.simple()),
+        }),
       ],
     }),
   });
-
-  const config = new DocumentBuilder()
-  .setTitle('VIP Fortunes CMS')
-  .setDescription('This is the API documentation for VIP Fortunes CMS')
-  .setVersion('1.0')
-  .addTag('VIP Fortunes CMS')
-  .setBasePath('api/v1')
-  .build();
-  const document = SwaggerModule.createDocument(app, config);
-  SwaggerModule.setup('docs', app, document);
-
-  const logger = new Logger('bootstrap');
-
-  app.useGlobalPipes(new ValidationPipe());
-  app.useGlobalFilters
+  const config = app.get(ConfigService);
+  const express = await import('express');
+  app.use(cookieParser());
+  app.use(express.json({ limit: '10mb' }));
+  app.use(express.urlencoded({ limit: '10mb', extended: true }));
+  app.useGlobalPipes(
+    new ValidationPipe({
+      transform: true,
+      whitelist: true,
+      forbidNonWhitelisted: true,
+    }),
+  );
   app.setGlobalPrefix('api/v1');
-  app.enableCors();
-  app.use(bodyParser.json({limit: '50mb'}));
-  app.use(bodyParser.urlencoded({limit: '50mb', extended: true}));
-  await app.listen(process.env.PORT || 5001);
-  
-  logger.log(`Application is running on: ${await app.getUrl()}`);
+  app.enableCors({
+    origin: String(config.get('CORS_ORIGIN') || 'http://localhost:3000')
+      .split(',')
+      .map((origin) => origin.trim()),
+    credentials: true,
+  });
+  const document = SwaggerModule.createDocument(
+    app,
+    new DocumentBuilder()
+      .setTitle('See Compare Buy CMS API')
+      .setDescription('Content and account management for See Compare Buy')
+      .setVersion('1.0')
+      .addBearerAuth()
+      .addCookieAuth('access_token')
+      .build(),
+  );
+  SwaggerModule.setup('docs', app, document);
+  app.enableShutdownHooks();
+  await app.listen(Number(config.get('PORT') ?? 5001));
+  new Logger('bootstrap').log(
+    `Application is running on: ${await app.getUrl()}`,
+  );
 }
-bootstrap();
+void bootstrap();

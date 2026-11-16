@@ -1,7 +1,7 @@
 version: '3.8'
 
 services:
-  vip_fortunes:
+  see_compare_buy:
     build:
       context: .
       dockerfile: Dockerfile

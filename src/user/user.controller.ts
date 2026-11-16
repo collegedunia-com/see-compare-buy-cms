@@ -1,120 +1,71 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, NotFoundException, Param, Patch, Post, Query, Req, UnprocessableEntityException, UseGuards, ValidationPipe } from '@nestjs/common';
-import { UserService } from './user.service';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Query,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { AdminGuard } from '../auth/guards/admin.guard';
+import { PositiveIdPipe } from '../common/positive-id.pipe';
+import { ListQueryDto } from '../common/dto/list-query.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
-import { FindAllDto } from './dto/find-all-user.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
-import { AdminGuard } from 'src/auth/guards/admin.guard';
 import { ChangeUserPasswordDto } from './dto/change-user-password.dto';
-
+import { UserService } from './user.service';
+@ApiTags('CMS users (authors)')
+@ApiBearerAuth()
 @Controller('user')
 export class UserController {
-  constructor(private readonly userService: UserService) { }
-
-  @Get()
-  async findAll(
-    @Query(new ValidationPipe({ transform: true })) findAllDto: FindAllDto
-  ) {
-
-    const { limit, offset, name, email, username, role } = findAllDto;
-
-    const data = await this.userService.findAll(limit, offset, username, name, email, role);
-
-    if (!data)
-      throw new NotFoundException('No user found');
-
-    return {
-      total_count: data.count,
-      count: data.rows.length,
-      limit: limit,
-      offset: offset,
-      data: data.rows,
-    };
-  }
-
-  @Get('search')
-  search(@Query('q') search: string) {
-    if (!search) {
-      throw new UnprocessableEntityException("'q' parameter is required for search.");
-    }
-    return this.userService.search(search);
-  }
-
-  @Get('id/:id')
-  async findOneById(@Param('id') id: string) {
-    const data = await this.userService.findOneById(+id);
-
-    if (!data)
-      throw new NotFoundException('User not found');
-
-    return { statusCode: HttpStatus.OK, data };
-  }
-
-  @UseGuards(AdminGuard)
-  @Patch(':id')
-  async update(@Param('id') id: string, @Body() updateUserDto: UpdateUserDto) {
-    const data = await this.userService.update(+id, updateUserDto);
-
-    if (!data)
-      throw new NotFoundException('User not found');
-
-    return { statusCode: HttpStatus.OK, message: 'User updated successfully' };
-  }
-
-  @Get('username/:username')
-  findOneByUsername(@Param('username') username: string) {
-    return this.userService.findByUsername(username);
-  }
-
-
-  @UseGuards(AdminGuard)
-  @Delete('/deactive/:id')
-  async deactive(@Param('id') id: string) {
-    const data = await this.userService.deactive(+id);
-
-    if (!data)
-      throw new NotFoundException('User not found');
-
-    return { statusCode: HttpStatus.OK, message: 'User deleted successfully' };
-  }
-
-  @UseGuards(AdminGuard)
-  @Post('change-password')
-  async chanePassword(@Req() request: any, @Body() changePassword: ChangePasswordDto) {
-
-    const data = await this.userService.changePassword(request.user.id, changePassword);
-
-    if (!data)
-      throw new NotFoundException('User not found');
-
-    return { statusCode: HttpStatus.OK, message: 'Password changed successfully' };
-
-  }
-
-  @UseGuards(AdminGuard)
-  @Post('change-user-password/:id')
-  async chaneUserPassword(@Param('id') id: string, @Body() changeUserPassword: ChangeUserPasswordDto) {
-
-    const data = await this.userService.changeUserPassword(+id, changeUserPassword);
-
-    if (!data)
-      throw new NotFoundException('User not found');
-
-    return { statusCode: HttpStatus.OK, message: 'Password changed successfully' };
-
-  }
-
+  constructor(private readonly users: UserService) {}
   @Get('details')
-  async userDetails(@Req() request: any) {
-
-    const userId = request.user.id;
-
-    const data = await this.userService.userDetails(+userId);
-
-    if (!data)
-      throw new NotFoundException('User not found');
-
-    return { statusCode: HttpStatus.OK, data };
-
+  details(@Req() req: any) {
+    return this.users.findOneById(req.user.id);
   }
-
+  @Post('change-password')
+  password(@Req() req: any, @Body() dto: ChangePasswordDto) {
+    return this.users.changePassword(req.user.id, dto);
+  }
+  @Get()
+  @UseGuards(AdminGuard)
+  findAll(@Query() query: ListQueryDto) {
+    return this.users.findAll(query);
+  }
+  @Get('id/:id')
+  @UseGuards(AdminGuard)
+  findOne(@Param('id', PositiveIdPipe) id: number) {
+    return this.users.findOneById(id);
+  }
+  @Patch(':id')
+  @UseGuards(AdminGuard)
+  update(
+    @Param('id', PositiveIdPipe) id: number,
+    @Body() dto: UpdateUserDto,
+    @Req() req: any,
+  ) {
+    return this.users.update(id, dto, req.user.id);
+  }
+  @Delete('deactive/:id')
+  @UseGuards(AdminGuard)
+  deactivate(@Param('id', PositiveIdPipe) id: number, @Req() req: any) {
+    return this.users.deactive(id, req.user.id);
+  }
+  @Post('activate/:id')
+  @UseGuards(AdminGuard)
+  activate(@Param('id', PositiveIdPipe) id: number) {
+    return this.users.activate(id);
+  }
+  @Post('change-user-password/:id')
+  @UseGuards(AdminGuard)
+  resetPassword(
+    @Param('id', PositiveIdPipe) id: number,
+    @Body() dto: ChangeUserPasswordDto,
+  ) {
+    return this.users.changeUserPassword(id, dto);
+  }
 }

@@ -9,6 +9,5 @@ import { User } from './models/user.model';
   providers: [UserService],
   exports: [UserService],
   imports: [SequelizeModule.forFeature([User])],
-
 })
 export class UserModule {}

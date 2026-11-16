@@ -1,35 +1,27 @@
-import { Controller, Get, Query, NotFoundException, UseGuards } from '@nestjs/common';
+import { Controller, Get, Query, UseGuards } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AcitivityLogsService } from './activity-logs.service';
-import { AdminGuard } from 'src/auth/guards/admin.guard';
-
-
+import { AdminGuard } from '../auth/guards/admin.guard';
+import { ListQueryDto } from '../common/dto/list-query.dto';
+@ApiTags('activity-logs')
+@ApiBearerAuth()
+@UseGuards(AdminGuard)
 @Controller('activity-logs')
 export class ActivityLogsController {
-  constructor(private readonly acitivityLogsService: AcitivityLogsService,
-  ) { }
-
+  constructor(private readonly activities: AcitivityLogsService) {}
   @Get()
-  @UseGuards(AdminGuard)
-  async findAll(
-    @Query('limit') limit: string = '10',
-    @Query('offset') offset: string = '0',
-    @Query('method') method: string = '',
-  ) {
-
-    const parsedLimit = +limit || 10;
-    const parsedOffset = +offset || 0;
-
-    const data = await this.acitivityLogsService.findAll(parsedLimit, parsedOffset, method);
-
-    if (!data)
-      throw new NotFoundException('No data found');
-
+  async findAll(@Query() query: ListQueryDto) {
+    const { count, rows } = await this.activities.findAll(
+      query.limit,
+      query.offset,
+      query.method,
+    );
     return {
-      total_count: data.count,
-      count: data.rows.length,
-      limit: parsedLimit,
-      offset: parsedOffset,
-      data: data.rows,
+      total_count: count,
+      count: rows.length,
+      limit: query.limit,
+      offset: query.offset,
+      data: rows,
     };
   }
 }

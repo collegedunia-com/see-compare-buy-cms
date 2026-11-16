@@ -1,13 +1,13 @@
 import { IsString, Length } from 'class-validator';
-
-
+import { ApiProperty } from '@nestjs/swagger';
 export class LoginDto {
-    @IsString()
-    @Length(4, 255)
-    readonly username: string;
+  @ApiProperty()
+  @IsString()
+  @Length(4, 100)
+  username: string;
 
-    @IsString()
-    @Length(6, 255)
-    readonly password: string;
-
+  @ApiProperty()
+  @IsString()
+  @Length(1, 72)
+  password: string;
 }

@@ -1,7 +1,6 @@
-// user.interface.ts
 export interface User {
-    id: number;
-    username: string;
-    email: string;
-    role: 'admin' | 'user'; 
+  id: number;
+  username: string;
+  email: string;
+  role: 'admin' | 'user';
 }

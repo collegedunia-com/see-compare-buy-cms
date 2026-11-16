@@ -1,49 +1,52 @@
 import { Module } from '@nestjs/common';
-import { SequelizeModule } from '@nestjs/sequelize';
 import { ConfigModule } from '@nestjs/config';
-import { MajorCategoryModule } from './major-category/major-category.module';
-import configuration from './config/configuration';
+import { SequelizeModule } from '@nestjs/sequelize';
+import { APP_FILTER, APP_GUARD } from '@nestjs/core';
+import { validateEnv } from './config/env.validation';
+import { DatabaseModule } from './database/database.module';
+import { JwtModule } from './jwt/jwt.module';
 import { AuthModule } from './auth/auth.module';
 import { UserModule } from './user/user.module';
 import { AuthGuard } from './auth/guards/auth.guard';
-import { APP_GUARD } from '@nestjs/core';
 import { ActivityLogsGuard } from './auth/guards/activity_logs.guard';
 import { ActivityLog } from './activity-logs/models/activity-logs.model';
+import { Author } from './authors/models/author.model';
+import { MajorCategoryModule } from './major-category/major-category.module';
 import { MinorCategoryModule } from './minor-category/minor-category.module';
-import { FileManagerService } from './file-manager/file-manager.service';
+import { AuthorsModule } from './authors/authors.module';
+import { BrandsModule } from './brands/brands.module';
+import { BrandImagesModule } from './brand-images/brand-images.module';
+import { BlogsModule } from './blogs/blogs.module';
+import { WebsiteUsersModule } from './website-users/website-users.module';
 import { HomeModule } from './home/home.module';
-import { NestjsFormDataModule } from 'nestjs-form-data';
+import { FileManagerService } from './file-manager/file-manager.service';
 import { FileController } from './file-manager/file.controller';
 import { ActivityLogsModule } from './activity-logs/activity-logs.module';
-import { DatabaseModule } from './database/database.module';
+import { CmsExceptionFilter } from './errors/cms-exception.filter';
 @Module({
   imports: [
-    ConfigModule.forRoot({
-      isGlobal: true,
-      load: [configuration],
-    }),
+    ConfigModule.forRoot({ isGlobal: true, validate: validateEnv }),
     DatabaseModule,
-    MajorCategoryModule,
+    SequelizeModule.forFeature([ActivityLog, Author]),
+    JwtModule,
     AuthModule,
     UserModule,
-    SequelizeModule.forFeature([ActivityLog]),
+    AuthorsModule,
+    MajorCategoryModule,
     MinorCategoryModule,
+    BrandsModule,
+    BrandImagesModule,
+    BlogsModule,
+    WebsiteUsersModule,
     HomeModule,
-    NestjsFormDataModule,
     ActivityLogsModule,
   ],
   providers: [
-    {
-      provide: APP_GUARD,
-      useClass: AuthGuard,
-    },
-    {
-      provide: APP_GUARD,
-      useClass: ActivityLogsGuard,
-    },
+    { provide: APP_GUARD, useClass: AuthGuard },
+    { provide: APP_GUARD, useClass: ActivityLogsGuard },
+    { provide: APP_FILTER, useClass: CmsExceptionFilter },
     FileManagerService,
   ],
   controllers: [FileController],
-  // exports: [LoggerService],
 })
 export class AppModule {}

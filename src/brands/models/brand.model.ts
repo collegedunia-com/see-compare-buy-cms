@@ -10,6 +10,7 @@ import {
 } from 'sequelize-typescript';
 import { Blog } from '../../blogs/models/blog.model';
 import { MinorCategory } from '../../minor-category/models/minor-category.model';
+import { BrandImage } from './brand-image.model';
 import { BrandSpecification } from './brand-specification.model';
 
 @Table({
@@ -68,11 +69,17 @@ export class Brand extends Model {
   @Column({ type: DataType.JSON, allowNull: true })
   declare cons: string[] | null;
 
+  @Column({ type: DataType.JSON, allowNull: true })
+  declare tags: string[] | null;
+
   @Column({ type: DataType.BOOLEAN, allowNull: false, defaultValue: false })
   declare isActive: boolean;
 
   @HasMany(() => BrandSpecification)
   declare specifications: BrandSpecification[];
+
+  @HasMany(() => BrandImage)
+  declare images: BrandImage[];
 
   @HasMany(() => Blog)
   declare blogs: Blog[];

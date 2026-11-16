@@ -10,13 +10,15 @@ import {
   ParseFilePipe,
   MaxFileSizeValidator,
   FileTypeValidator,
-  Req,
 } from '@nestjs/common';
 import { FileInterceptor, FilesInterceptor } from '@nestjs/platform-express';
 import * as path from 'path';
 import { FileManagerService } from './file-manager.service';
 import { ConfigService } from '@nestjs/config';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 
+@ApiTags('file')
+@ApiBearerAuth()
 @Controller('file')
 export class FileController {
   constructor(
@@ -25,13 +27,15 @@ export class FileController {
   ) {}
   private get publicDir(): string {
     const publicUploadPath =
-      this.configService.get<string>('PUBLIC_UPLOAD_PATH');
+      this.configService.getOrThrow<string>('PUBLIC_UPLOAD_PATH');
 
     return path.resolve(process.cwd(), publicUploadPath);
   }
 
   @Post()
-  @UseInterceptors(FileInterceptor('image'))
+  @UseInterceptors(
+    FileInterceptor('image', { limits: { fileSize: 10 * 1024 * 1024 } }),
+  )
   create(
     @UploadedFile(
       new ParseFilePipe({
@@ -51,7 +55,11 @@ export class FileController {
   }
 
   @Post('/public')
-  @UseInterceptors(FilesInterceptor('files', 1000))
+  @UseInterceptors(
+    FilesInterceptor('files', 20, {
+      limits: { fileSize: 10 * 1024 * 1024, files: 20 },
+    }),
+  )
   createPublic(
     @UploadedFiles()
     files: Express.Multer.File[],

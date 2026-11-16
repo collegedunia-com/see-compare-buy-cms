@@ -1,199 +1,135 @@
-import { Injectable, ConflictException, HttpException, HttpStatus, UnauthorizedException, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+  UnauthorizedException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 import { InjectModel } from '@nestjs/sequelize';
-import { User } from './models/user.model';
-import { CreateAuthDto } from 'src/auth/dto/create-auth.dto';
 import * as bcrypt from 'bcrypt';
 import { Op } from 'sequelize';
-import { ChangePasswordDto } from './dto/change-password.dto';
+import { User } from './models/user.model';
+import { CreateAuthDto } from '../auth/dto/create-auth.dto';
+import { ListQueryDto } from '../common/dto/list-query.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
+import { ChangePasswordDto } from './dto/change-password.dto';
 import { ChangeUserPasswordDto } from './dto/change-user-password.dto';
+import { createHash } from 'crypto';
 
+export function credentialVersion(hash: string) {
+  return createHash('sha256').update(hash).digest('hex');
+}
+export function safeCmsUser(user: User) {
+  const safe = { ...user.get({ plain: true }) };
+  delete safe.passwordHash;
+  return safe;
+}
 @Injectable()
 export class UserService {
-
-  constructor(
-    @InjectModel(User)
-    private userModel: typeof User,
-  ) { }
-
-  async create(createAuthDto: CreateAuthDto) {
-
-    const { name,username,slug, password, email,is_author_active, role,bio,twitter_url,custom_website_url,facebook_url,avatar,instagram_url } = createAuthDto;
-
-    const existingUsername = await this.findByUsername(username);
-    if (existingUsername) {
-      throw new ConflictException('Username already exists');
-    }
-
-    const existingEmail = await this.findByEmail(email);
-    if (existingEmail) {
-      throw new ConflictException('Email already exists');
-    }
-
-    const hashedPassword = await bcrypt.hash(password, 10);
-
-    const data = await this.userModel.create({ name,username, slug,password: hashedPassword, email, role ,bio,twitter_url,custom_website_url,facebook_url,avatar,instagram_url,is_author_active});
-
-    if (data) {
-      return { statusCode: HttpStatus.CREATED, message: 'User created successfully' };
-    } else {
-      throw new HttpException('Unable to create user', HttpStatus.INTERNAL_SERVER_ERROR);
+  constructor(@InjectModel(User) private readonly users: typeof User) {}
+  private async unique(data: any, id?: number) {
+    for (const field of ['username', 'email', 'slug']) {
+      if (data[field] === undefined) continue;
+      const where: any = { [field]: data[field] };
+      if (id) where.id = { [Op.ne]: id };
+      if (await this.users.findOne({ where, paranoid: false }))
+        throw new ConflictException(`${field} already exists`);
     }
   }
-
-  async loginUsingUsername(username: string, password: string) {
-    const user = await this.findByUsername(username);
-
-    if (!user) {
-      throw new UnauthorizedException('Invalid credentials');
-    }
-
-    const isPasswordValid = await bcrypt.compare(password, user.password);
-    if (!isPasswordValid) {
-      throw new UnauthorizedException('Invalid credentials');
-    }
-
-    user.last_login_at = new Date();
-
-    user.save();
-
-    return user;
-  }
-
-  async findOneById(id: number): Promise<User | undefined> {
-    return this.userModel.findOne({ where: { id } , attributes: { exclude: ['password', 'createdAt', 'updatedAt', 'deletedAt'] } });
-  }
-
-  async findByUsername(username: string): Promise<User | undefined> {
-    return this.userModel.findOne({ where: { username , deactivated_at: null } });
-  }
-
-  async findByEmail(email: string): Promise<User | undefined> {
-    return this.userModel.findOne({ where: { email } });
-  }
-
-  async deactive(id: number) {
-    const user = await this.userModel.findByPk(id);
-
-    if (!user) {
-      throw new NotFoundException('User not found');
-    }
-
-    user.deactivated_at = new Date();
-
-    user.save();
-
-    return user;
-  }
-
-  async findAll(limit: number, offset: number, username: string, name: string, email: string, role: string) {
-    let whereCondition: any = {};
-
-    if (name) {
-      whereCondition.name = { [Op.like]: `%${name}%` };
-    }
-    if (email) {
-      whereCondition.email = { [Op.like]: `%${email}%` };
-    }
-
-    if (username) {
-      whereCondition.username = { [Op.like]: `%${username}%` };
-    }
-
-    if (role && ['user', 'admin'].includes(role)) {
-      whereCondition.role = role;
-  }
-
-    return this.userModel.findAndCountAll({
-      limit,
-      offset,
-      where: whereCondition,
-      attributes: {
-        exclude: ['password', 'createdAt', 'updatedAt', 'deletedAt']
-      },
+  async create(dto: CreateAuthDto) {
+    await this.unique(dto);
+    const { password, ...profile } = dto;
+    this.validatePasswordBytes(password);
+    const user = await this.users.create({
+      ...profile,
+      role: dto.role ?? 'user',
+      passwordHash: await bcrypt.hash(password, 12),
     });
+    return {
+      message: 'CMS account created successfully',
+      data: safeCmsUser(user),
+    };
   }
-
-  async search(search: string) {
-    const data = await this.userModel.searchByTitle(search);
-    if (data.length) {
-      return { statusCode: HttpStatus.OK, data };
-    } else {
-      throw new NotFoundException(`No user found`);
-    }
-  }
-
-
-  async update(id: number, updateUserDto: UpdateUserDto) {
-    const user = await this.userModel.findByPk(id);
-
-    if (!user) {
-      throw new NotFoundException('User not found');
-    }
-
-    const { name,slug, email, username, avatar,is_author_active, role, facebook_url, instagram_url, twitter_url, custom_website_url,bio } = updateUserDto;
-
-    user.name = name;
-    user.email = email;
-    user.username = username;
-    user.avatar = avatar;
-    user.facebook_url = facebook_url;
-    user.instagram_url = instagram_url;
-    user.twitter_url = twitter_url;
-    user.custom_website_url = custom_website_url;
-    user.role = role;
-    user.bio = bio;
-    user.is_author_active = is_author_active;
-    user.slug = slug;
-    user.save();
-
+  async loginUsingUsername(username: string, password: string) {
+    this.validatePasswordBytes(password);
+    const user = await this.users
+      .unscoped()
+      .findOne({ where: { username, deactivatedAt: null } });
+    if (
+      !user?.passwordHash ||
+      !(await bcrypt.compare(password, user.passwordHash))
+    )
+      throw new UnauthorizedException('Invalid credentials');
+    await user.update({ lastLoginAt: new Date() });
     return user;
   }
-
-  async changePassword(id: number, changePassword: ChangePasswordDto) {
-    const user = await this.userModel.findByPk(id);
-
-    if (!user) {
-      throw new NotFoundException('User not found');
-    }
-
-    const { current_password, new_password } = changePassword;
-
-    const isPasswordValid = await bcrypt.compare(current_password, user.password);
-    
-    if (!isPasswordValid) {
+  async findOneById(id: number) {
+    const user = await this.users.findByPk(id);
+    if (!user) throw new NotFoundException('CMS author not found');
+    return user;
+  }
+  async findAll(query: ListQueryDto) {
+    const where: any = {};
+    for (const field of ['name', 'email', 'username'])
+      if (query[field]) where[field] = { [Op.like]: `%${query[field]}%` };
+    if (query.role) where.role = query.role;
+    const { count, rows } = await this.users.findAndCountAll({
+      where,
+      limit: query.limit,
+      offset: query.offset,
+      order: [['id', 'DESC']],
+    });
+    return {
+      total_count: count,
+      count: rows.length,
+      limit: query.limit,
+      offset: query.offset,
+      data: rows,
+    };
+  }
+  async update(id: number, dto: UpdateUserDto, actorId: number) {
+    const user = await this.findOneById(id);
+    if (id === actorId && dto.role && dto.role !== user.role)
+      throw new BadRequestException('You cannot change your own role');
+    await this.unique(dto, id);
+    await user.update(dto);
+    return {
+      message: 'CMS author updated successfully',
+      data: safeCmsUser(user),
+    };
+  }
+  async deactive(id: number, actorId: number) {
+    if (id === actorId)
+      throw new BadRequestException('You cannot deactivate your own account');
+    await (await this.findOneById(id)).update({ deactivatedAt: new Date() });
+    return { message: 'CMS account deactivated successfully' };
+  }
+  async activate(id: number) {
+    await (await this.findOneById(id)).update({ deactivatedAt: null });
+    return { message: 'CMS account activated successfully' };
+  }
+  private validatePasswordBytes(password: string) {
+    if (Buffer.byteLength(password, 'utf8') > 72)
+      throw new BadRequestException('Password must not exceed 72 UTF-8 bytes');
+  }
+  private async setPassword(id: number, password: string) {
+    this.validatePasswordBytes(password);
+    await (
+      await this.findOneById(id)
+    ).update({ passwordHash: await bcrypt.hash(password, 12) });
+    return { message: 'Password changed successfully; sign in again' };
+  }
+  async changePassword(id: number, dto: ChangePasswordDto) {
+    const user = await this.users.unscoped().findByPk(id);
+    if (
+      !user?.passwordHash ||
+      !(await bcrypt.compare(dto.current_password, user.passwordHash))
+    )
       throw new UnprocessableEntityException('Current password does not match');
-    }
-
-    const hashedPassword = await bcrypt.hash(new_password, 10);
-
-    user.password = hashedPassword;
-
-    user.save();
-
-    return user;
+    return this.setPassword(id, dto.new_password);
   }
-
-  async changeUserPassword(id: number, changePassword: ChangeUserPasswordDto) {
-    const user = await this.userModel.findByPk(id);
-
-    if (!user) {
-      throw new NotFoundException('User not found');
-    }
-
-    const { new_password } = changePassword;
-
-    const hashedPassword = await bcrypt.hash(new_password, 10);
-
-    user.password = hashedPassword;
-
-    user.save();
-
-    return user;
+  async changeUserPassword(id: number, dto: ChangeUserPasswordDto) {
+    return this.setPassword(id, dto.new_password);
   }
-
-  async userDetails(id: number) {
-    return await this.userModel.findOne({ where: { id }, attributes: { exclude: ['password', 'createdAt', 'updatedAt', 'deletedAt'] } });
-  }
-
 }

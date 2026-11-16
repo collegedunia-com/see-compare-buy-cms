@@ -1,5 +1,9 @@
 import { Column, DataType, HasMany, Model, Table } from 'sequelize-typescript';
 import { MinorCategory } from '../../minor-category/models/minor-category.model';
+export interface MajorCategoryFaq {
+  question: string;
+  answer: string;
+}
 
 @Table({
   tableName: 'major_categories',
@@ -23,6 +27,9 @@ export class MajorCategory extends Model {
 
   @Column({ type: DataType.TEXT, allowNull: true })
   declare description: string | null;
+
+  @Column({ type: DataType.JSON, allowNull: true })
+  declare faqData: MajorCategoryFaq[] | null;
 
   @Column({ type: DataType.BOOLEAN, allowNull: false, defaultValue: true })
   declare isActive: boolean;
