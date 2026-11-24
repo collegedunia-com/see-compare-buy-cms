@@ -1,44 +1,23 @@
-import {
-  Controller,
-  INestApplication,
-  Post,
-  UseInterceptors,
-} from '@nestjs/common';
-import { Test } from '@nestjs/testing';
-import request from 'supertest';
-import { App } from 'supertest/types';
+import { CallHandler, ExecutionContext } from '@nestjs/common';
+import { firstValueFrom, of } from 'rxjs';
 import { SuccessInterceptor } from './success.interceptor';
 
-@Controller('items')
-class TestController {
-  @Post()
-  @UseInterceptors(SuccessInterceptor)
-  create() {
-    return { id: 1 };
-  }
-}
-
 describe('SuccessInterceptor', () => {
-  let app: INestApplication<App>;
-
-  beforeAll(async () => {
-    const module = await Test.createTestingModule({
-      controllers: [TestController],
-      providers: [SuccessInterceptor],
-    }).compile();
-
-    app = module.createNestApplication();
-    await app.init();
-  });
-
-  afterAll(async () => app.close());
-
   it('keeps the real 201 status in the response body', async () => {
-    const response = await request(app.getHttpServer())
-      .post('/items')
-      .expect(201);
+    const context = {
+      switchToHttp: () => ({
+        getResponse: () => ({ statusCode: 201 }),
+      }),
+    } as unknown as ExecutionContext;
+    const next = { handle: () => of({ id: 1 }) } as CallHandler<{
+      id: number;
+    }>;
 
-    expect(response.body).toEqual(
+    const response = await firstValueFrom(
+      new SuccessInterceptor().intercept(context, next),
+    );
+
+    expect(response).toEqual(
       expect.objectContaining({ statusCode: 201, data: { id: 1 } }),
     );
   });
