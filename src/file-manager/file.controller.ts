@@ -1,7 +1,5 @@
 import {
   Controller,
-  Get,
-  InternalServerErrorException,
   Post,
   Body,
   UseInterceptors,
@@ -12,25 +10,14 @@ import {
   FileTypeValidator,
 } from '@nestjs/common';
 import { FileInterceptor, FilesInterceptor } from '@nestjs/platform-express';
-import * as path from 'path';
 import { FileManagerService } from './file-manager.service';
-import { ConfigService } from '@nestjs/config';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 
 @ApiTags('file')
 @ApiBearerAuth()
 @Controller('file')
 export class FileController {
-  constructor(
-    private readonly fileService: FileManagerService,
-    private readonly configService: ConfigService,
-  ) {}
-  private get publicDir(): string {
-    const publicUploadPath =
-      this.configService.getOrThrow<string>('PUBLIC_UPLOAD_PATH');
-
-    return path.resolve(process.cwd(), publicUploadPath);
-  }
+  constructor(private readonly fileService: FileManagerService) {}
 
   @Post()
   @UseInterceptors(
@@ -44,7 +31,7 @@ export class FileController {
             maxSize: 10 * 1024 * 1024,
           }),
           new FileTypeValidator({
-            fileType: '.(png|jpeg|jpg|webp|gif|svg)',
+            fileType: '.(png|jpeg|jpg|webp|gif|avif)',
           }),
         ],
       }),
@@ -71,17 +58,5 @@ export class FileController {
       files,
       Array.isArray(paths) ? paths : [paths],
     );
-  }
-
-  @Get('/public')
-  async getPublicTree() {
-    try {
-      return {
-        path: 'public',
-        tree: await this.fileService.buildTree(this.publicDir),
-      };
-    } catch (error) {
-      throw new InternalServerErrorException('Unable to read public directory');
-    }
   }
 }

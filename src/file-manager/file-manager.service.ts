@@ -7,14 +7,11 @@ import {
 import { S3Client } from '@aws-sdk/client-s3';
 import { ConfigService } from '@nestjs/config';
 import { PutObjectCommand } from '@aws-sdk/client-s3';
-import { v4 as uuidv4 } from 'uuid';
-import { mkdir, writeFile } from 'fs/promises';
-import { dirname, resolve, sep } from 'path';
+import { randomUUID } from 'crypto';
 import {
   validatePublicFile,
   validatePublicPaths,
 } from './file-upload.validator';
-import * as fs from 'fs/promises';
 import * as path from 'path';
 
 @Injectable()
@@ -30,29 +27,32 @@ export class FileManagerService {
     const endPoint = this.configService.get('AWS_ENDPOINT');
     const userName = this.configService.get('AWS_USER_NAME');
 
-    if (!region || !this.configService.get('AWS_BUCKET_NAME')) return;
-    if (Boolean(accessKeyId) !== Boolean(secretAccessKey))
-      throw new Error('Both AWS credential values must be configured');
+    if (
+      !accessKeyId ||
+      !secretAccessKey ||
+      !region ||
+      !endPoint ||
+      !userName ||
+      !this.configService.get('AWS_BUCKET_NAME') ||
+      !this.configService.get('AWS_CLOUDFRONT_URL')
+    )
+      throw new Error('AWS environment variables are not set');
 
     this.s3 = new S3Client({
       region,
       endpoint: endPoint,
-      ...(accessKeyId &&
-        secretAccessKey && {
-          credentials: {
-            accessKeyId,
-            secretAccessKey,
-          },
-        }),
+      credentials: {
+        accessKeyId,
+        secretAccessKey,
+      },
       customUserAgent: userName,
     });
   }
 
   async uploadImageCKEditor(file: any) {
+    validatePublicFile(file);
     if (!this.s3)
-      throw new ServiceUnavailableException(
-        'S3 uploads are not configured; use /file/public or configure S3',
-      );
+      throw new ServiceUnavailableException('S3 uploads are not configured');
     const baseUrl = this.configService.get<string>('AWS_CLOUDFRONT_URL');
     if (!baseUrl)
       throw new ServiceUnavailableException(
@@ -69,15 +69,13 @@ export class FileManagerService {
     isRandomName: boolean = false,
   ) {
     if (!this.s3)
-      throw new ServiceUnavailableException(
-        'S3 uploads are not configured; use /file/public or configure S3',
-      );
+      throw new ServiceUnavailableException('S3 uploads are not configured');
     try {
       let { originalname } = file;
 
       if (isRandomName) {
         const extension = originalname.split('.').pop() || '';
-        originalname = `${uuidv4()}.${extension}`;
+        originalname = `${randomUUID()}.${extension}`;
       }
 
       const bucketS3 = this.configService.get('AWS_BUCKET_NAME');
@@ -142,68 +140,47 @@ export class FileManagerService {
       }
     });
 
-    const uploadRoot = resolve(
-      this.configService.getOrThrow('PUBLIC_UPLOAD_PATH'),
-    );
+    return this.uploadPublicToObjectStorage(files, normalizedPaths);
+  }
 
-    const publicUrl = this.configService.getOrThrow('PUBLIC_UPLOAD_URL');
+  private async uploadPublicToObjectStorage(
+    files: Express.Multer.File[],
+    normalizedPaths: string[],
+  ) {
+    if (!this.s3)
+      throw new ServiceUnavailableException(
+        'Object storage is not configured for public uploads',
+      );
 
+    const bucket = this.configService.getOrThrow<string>('AWS_BUCKET_NAME');
+    const cdnUrl = this.configService.getOrThrow<string>('AWS_CLOUDFRONT_URL');
     const uploaded = [];
 
-    for (let i = 0; i < files.length; i++) {
-      const file = files[i];
-      const relativePath = normalizedPaths[i];
-
-      validatePublicFile(file);
-
-      const filePath = resolve(uploadRoot, relativePath);
-
-      if (!filePath.startsWith(uploadRoot + sep)) {
-        throw new BadRequestException('Invalid file path');
+    try {
+      for (let i = 0; i < files.length; i++) {
+        const relativePath = normalizedPaths[i];
+        await this.uploadS3(
+          files[i].buffer,
+          '',
+          bucket,
+          relativePath,
+          files[i].mimetype,
+        );
+        uploaded.push({
+          path: relativePath,
+          url: `${cdnUrl.replace(/\/$/, '')}/${relativePath}`,
+        });
       }
-
-      await mkdir(dirname(filePath), {
-        recursive: true,
-      });
-
-      await writeFile(filePath, file.buffer);
-
-      uploaded.push({
-        path: relativePath,
-        url: `${String(publicUrl).replace(/\/$/, '')}/${relativePath}`,
-      });
+    } catch (error) {
+      this.logger.error('Public object-storage upload failed');
+      throw new ServiceUnavailableException(
+        'Unable to upload public file to object storage',
+      );
     }
 
     return {
       message: 'Files uploaded successfully',
       files: uploaded,
     };
-  }
-
-  async buildTree(dir: string): Promise<any[]> {
-    const entries = await fs.readdir(dir, {
-      withFileTypes: true,
-    });
-
-    const tree = [];
-
-    for (const entry of entries) {
-      const fullPath = path.join(dir, entry.name);
-
-      if (entry.isDirectory()) {
-        tree.push({
-          name: entry.name,
-          type: 'directory',
-          children: await this.buildTree(fullPath),
-        });
-      } else if (entry.isFile()) {
-        tree.push({
-          name: entry.name,
-          type: 'file',
-        });
-      }
-    }
-
-    return tree;
   }
 }
