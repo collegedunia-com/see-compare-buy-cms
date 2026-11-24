@@ -35,6 +35,27 @@ export class WebsiteUsersController {
   ) {
     return this.users.savedBlogs(id, query);
   }
+  @Delete(':id/saved-blogs/:blogId')
+  removeSavedBlog(
+    @Param('id', PositiveIdPipe) id: number,
+    @Param('blogId', PositiveIdPipe) blogId: number,
+  ) {
+    return this.users.removeSavedBlog(id, blogId);
+  }
+  @Get(':id/saved-brands')
+  savedBrands(
+    @Param('id', PositiveIdPipe) id: number,
+    @Query() query: ListQueryDto,
+  ) {
+    return this.users.savedBrands(id, query);
+  }
+  @Delete(':id/saved-brands/:brandId')
+  removeSavedBrand(
+    @Param('id', PositiveIdPipe) id: number,
+    @Param('brandId', PositiveIdPipe) brandId: number,
+  ) {
+    return this.users.removeSavedBrand(id, brandId);
+  }
   @Patch(':id')
   update(
     @Param('id', PositiveIdPipe) id: number,

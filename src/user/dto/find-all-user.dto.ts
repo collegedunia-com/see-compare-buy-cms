@@ -1,13 +1,5 @@
 import { Transform } from 'class-transformer';
-import {
-  IsInt,
-  IsOptional,
-  IsEmail,
-  IsIn,
-  IsString,
-  Min,
-  Max,
-} from 'class-validator';
+import { IsInt, IsOptional, IsIn, IsString, Min, Max } from 'class-validator';
 
 export class FindAllDto {
   @IsOptional()

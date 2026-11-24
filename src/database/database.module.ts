@@ -11,6 +11,7 @@ import { MinorCategory } from '../minor-category/models/minor-category.model';
 import { SavedBlog } from '../blogs/models/saved-blog.model';
 import { WebsiteUser } from '../website-users/models/website-user.model';
 import { ActivityLog } from '../activity-logs/models/activity-logs.model';
+import { SavedBrand } from '../brands/models/saved-brand.model';
 @Module({
   imports: [
     SequelizeModule.forRootAsync({
@@ -34,6 +35,7 @@ import { ActivityLog } from '../activity-logs/models/activity-logs.model';
           SavedBlog,
           WebsiteUser,
           ActivityLog,
+          SavedBrand,
         ],
         autoLoadModels: true,
         synchronize: false,

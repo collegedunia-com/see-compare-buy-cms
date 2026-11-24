@@ -66,6 +66,11 @@ export class UserService {
   }
   async findAll(query: ListQueryDto) {
     const where: any = {};
+    if (query.q) {
+      where[Op.or] = ['name', 'email', 'username'].map((field) => ({
+        [field]: { [Op.like]: `%${query.q}%` },
+      }));
+    }
     for (const field of ['name', 'email', 'username'])
       if (query[field]) where[field] = { [Op.like]: `%${query[field]}%` };
     if (query.role) where.role = query.role;
