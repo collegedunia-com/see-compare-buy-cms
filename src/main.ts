@@ -6,7 +6,6 @@ import { transports, format } from 'winston';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { ConfigService } from '@nestjs/config';
 import 'winston-daily-rotate-file';
-import * as cookieParser from 'cookie-parser';
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, {
     bodyParser: false,
@@ -26,7 +25,6 @@ async function bootstrap() {
   });
   const config = app.get(ConfigService);
   const express = await import('express');
-  app.use(cookieParser());
   app.use(express.json({ limit: '10mb' }));
   app.use(express.urlencoded({ limit: '10mb', extended: true }));
   app.useGlobalPipes(
@@ -38,7 +36,7 @@ async function bootstrap() {
   );
   app.setGlobalPrefix('api/v1');
   app.enableCors({
-    origin: String(config.get('CORS_ORIGIN') || 'http://localhost:3000')
+    origin: String(config.get('CORS_ORIGIN') || 'http://localhost:3001')
       .split(',')
       .map((origin) => origin.trim()),
     credentials: true,
@@ -50,7 +48,6 @@ async function bootstrap() {
       .setDescription('Content and account management for See Compare Buy')
       .setVersion('1.0')
       .addBearerAuth()
-      .addCookieAuth('access_token')
       .build(),
   );
   SwaggerModule.setup('docs', app, document);

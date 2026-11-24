@@ -1,5 +1,5 @@
-import { Injectable } from '@nestjs/common';
-import { JwtService } from '../jwt/jwt.service';
+import { HttpStatus, Injectable } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
 import { UserService, safeCmsUser } from '../user/user.service';
 import { CreateAuthDto } from './dto/create-auth.dto';
 import { LoginDto } from './dto/login.dto';
@@ -20,8 +20,16 @@ export class AuthService {
       dto.username,
       dto.password,
     );
+    const token = await this.jwt.signAsync({
+      id: user.id,
+      username: user.username,
+      email: user.email,
+      role: user.role,
+    });
     return {
-      ...(await this.jwt.generateTokens(user)),
+      statusCode: HttpStatus.OK,
+      message: 'Login Success',
+      token,
       user: safeCmsUser(user),
     };
   }

@@ -15,11 +15,6 @@ import { ListQueryDto } from '../common/dto/list-query.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { ChangeUserPasswordDto } from './dto/change-user-password.dto';
-import { createHash } from 'crypto';
-
-export function credentialVersion(hash: string) {
-  return createHash('sha256').update(hash).digest('hex');
-}
 export function safeCmsUser(user: User) {
   const safe = { ...user.get({ plain: true }) };
   delete safe.passwordHash;

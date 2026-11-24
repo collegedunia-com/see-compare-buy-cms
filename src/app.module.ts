@@ -4,7 +4,6 @@ import { SequelizeModule } from '@nestjs/sequelize';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { validateEnv } from './config/env.validation';
 import { DatabaseModule } from './database/database.module';
-import { JwtModule } from './jwt/jwt.module';
 import { AuthModule } from './auth/auth.module';
 import { UserModule } from './user/user.module';
 import { AuthGuard } from './auth/guards/auth.guard';
@@ -28,7 +27,6 @@ import { CmsExceptionFilter } from './errors/cms-exception.filter';
     ConfigModule.forRoot({ isGlobal: true, validate: validateEnv }),
     DatabaseModule,
     SequelizeModule.forFeature([ActivityLog, Author]),
-    JwtModule,
     AuthModule,
     UserModule,
     AuthorsModule,
