@@ -2,11 +2,11 @@ import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import {
   IsOptional,
   IsString,
-  IsUrl,
   Length,
   Matches,
   MaxLength,
 } from 'class-validator';
+import { CDN_PATH_OR_HTTP_URL_PATTERN } from '../../common/validation/asset-path';
 
 export class CreateAuthorDto {
   @ApiProperty()
@@ -24,9 +24,13 @@ export class CreateAuthorDto {
   @IsString()
   @MaxLength(65000)
   bio?: string | null;
-  @ApiPropertyOptional({ nullable: true })
+  @ApiPropertyOptional({
+    nullable: true,
+    description: 'Absolute HTTP(S) URL or a path relative to the CDN',
+  })
   @IsOptional()
-  @IsUrl({ protocols: ['http', 'https'], require_protocol: true })
+  @IsString()
+  @Matches(CDN_PATH_OR_HTTP_URL_PATTERN)
   @MaxLength(2048)
   avatarUrl?: string | null;
 }

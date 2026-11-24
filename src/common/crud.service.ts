@@ -30,6 +30,8 @@ export abstract class CrudService<T extends Model> {
       if (query[key] !== undefined) where[key] = query[key];
     const { count, rows } = await this.model.findAndCountAll({
       where: where as WhereOptions,
+      include: this.includes,
+      distinct: this.includes.length > 0,
       limit: query.limit,
       offset: query.offset,
       order: [['id', 'DESC']],

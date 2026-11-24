@@ -12,6 +12,7 @@ import {
   ValidateIf,
 } from 'class-validator';
 import { booleanValue } from '../../common/dto/list-query.dto';
+import { BLOG_ASSET_PATH_OR_HTTP_URL_PATTERN } from '../../common/validation/asset-path';
 
 export class CreateBlogDto {
   @ApiProperty()
@@ -69,7 +70,7 @@ export class CreateBlogDto {
   @IsOptional()
   @IsString()
   @Length(1, 2048)
-  @Matches(/^(?:https?:\/\/[^\s]+|[a-zA-Z0-9_-][a-zA-Z0-9_./-]*)$/)
+  @Matches(BLOG_ASSET_PATH_OR_HTTP_URL_PATTERN)
   coverImageUrl?: string | null;
   @ApiPropertyOptional()
   @ValidateIf((_, value) => value !== undefined)

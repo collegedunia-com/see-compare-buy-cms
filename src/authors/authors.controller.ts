@@ -27,19 +27,19 @@ export class AuthorsController {
   }
   @Get()
   findAll(@Query() query: ListQueryDto) {
-    return this.service.findAll(query);
+    return this.service.findContentAll(query);
   }
   @Get('search')
   search(@Query() query: ListQueryDto) {
-    return this.service.search(query);
+    return this.service.searchContent(query);
   }
   @Get('id/:id')
   findById(@Param('id', PositiveIdPipe) id: number) {
-    return this.service.findOne(id);
+    return this.service.findContentOne(id);
   }
   @Get(':id')
   findOne(@Param('id', PositiveIdPipe) id: number) {
-    return this.service.findOne(id);
+    return this.service.findContentOne(id);
   }
   @Patch(':id')
   @UseGuards(AdminGuard)

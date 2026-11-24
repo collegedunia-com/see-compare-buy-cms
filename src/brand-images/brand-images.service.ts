@@ -28,7 +28,11 @@ export class BrandImagesService {
   }
   async create(brandId: number, dto: CreateBrandImageDto) {
     await this.parent(brandId);
-    return this.images.create({ ...dto, brandId });
+    return this.images.create({
+      ...dto,
+      isActive: dto.isActive ?? true,
+      brandId,
+    });
   }
   async update(brandId: number, id: number, dto: UpdateBrandImageDto) {
     return (await this.findOne(brandId, id)).update(dto);

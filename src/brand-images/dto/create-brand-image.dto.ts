@@ -13,12 +13,15 @@ import {
   BrandImageType,
 } from '../../brands/models/brand-image.model';
 import { booleanValue } from '../../common/dto/list-query.dto';
+import { RELATIVE_CDN_PATH_PATTERN } from '../../common/validation/asset-path';
 
 export class CreateBrandImageDto {
-  @ApiProperty({ description: 'Relative media path or HTTPS URL' })
+  @ApiProperty({
+    description: 'Relative CDN path, for example brands/12-image%20(1).jpg',
+  })
   @IsString()
   @Length(1, 255)
-  @Matches(/^(?:https?:\/\/[^\s]+|[a-zA-Z0-9_-][a-zA-Z0-9_./-]*)$/)
+  @Matches(RELATIVE_CDN_PATH_PATTERN)
   imagePath: string;
   @ApiPropertyOptional({ nullable: true })
   @IsOptional()
@@ -32,7 +35,7 @@ export class CreateBrandImageDto {
   @IsOptional()
   @Transform(booleanValue)
   @IsBoolean()
-  isActive?: boolean | null;
+  isActive?: boolean;
 }
 export class UpdateBrandImageDto extends PartialType(CreateBrandImageDto, {
   skipNullProperties: false,

@@ -28,6 +28,9 @@ export class MajorCategory extends Model {
   @Column({ type: DataType.TEXT, allowNull: true })
   declare description: string | null;
 
+  @Column({ type: DataType.STRING(512), allowNull: true })
+  declare imagePath: string | null;
+
   @Column({ type: DataType.JSON, allowNull: true })
   declare faqData: MajorCategoryFaq[] | null;
 
