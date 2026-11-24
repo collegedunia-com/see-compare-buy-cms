@@ -1,73 +1,90 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="200" alt="Nest Logo" /></a>
-</p>
+# See Compare Buy CMS API
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+NestJS API used by the internal See Compare Buy content-management frontend. It
+shares the public website's MySQL database, but exposes authenticated editing,
+website-user moderation, saved-item inspection, file uploads and audit logs.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://coveralls.io/github/nestjs/nest?branch=master" target="_blank"><img src="https://coveralls.io/repos/github/nestjs/nest/badge.svg?branch=master#9" alt="Coverage" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+All application routes use the `/api/v1` prefix. Swagger is available at
+`/docs` while the application is running.
 
-## Description
+## Requirements
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+- Node.js 20 or 22 (the production server currently uses Node.js 22)
+- MySQL 8
 
-## Installation
+## Local setup
 
 ```bash
-$ npm install
+npm ci
+cp .env.example .env
 ```
 
-## Running the app
+Set the existing website database, JWT and CORS values in `.env`. `JWT_TOKEN`
+must be at least 32 characters. Authentication follows the VIP Fortunes CMS
+flow: login returns one JWT and the frontend sends it in the
+`Authorization: Bearer <token>` header.
+
+Import the public website database first, then apply the CMS support migration:
 
 ```bash
-# development
-$ npm run start
-
-# watch mode
-$ npm run start:dev
-
-# production mode
-$ npm run start:prod
+mysql -u YOUR_USER -p YOUR_DATABASE < migrations/001_cms_support.sql
 ```
 
-## Test
+The migration is idempotent. It adds CMS authentication columns to `authors`
+and creates `activity_logs`; it does not duplicate public website tables.
+
+Create the first administrator by setting the following values in `.env`:
+
+```dotenv
+CMS_ADMIN_USERNAME=admin
+CMS_ADMIN_EMAIL=admin@example.com
+CMS_ADMIN_PASSWORD=replace-with-a-strong-password
+# Optional: defaults are derived from the username
+CMS_ADMIN_NAME=Administrator
+CMS_ADMIN_SLUG=administrator
+```
+
+Then run:
 
 ```bash
-# unit tests
-$ npm run test
-
-# e2e tests
-$ npm run test:e2e
-
-# test coverage
-$ npm run test:cov
+npm run bootstrap:admin
+npm run start:dev
 ```
 
-## Support
+The bootstrap command is only for the first administrator. Further CMS users
+are created through the authenticated `POST /api/v1/auth/register` endpoint.
 
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
+## Managed resources
 
-## Stay in touch
+- CMS authentication and CMS-author accounts
+- Authors, major categories and minor categories
+- Brands, brand specifications and brand images
+- Blogs, publication status and blog relationships
+- Website users, their saved blogs and their saved brands
+- Activity logs and dashboard/home data
+- S3-compatible public file uploads
 
-- Author - [Kamil Myśliwiec](https://kamilmysliwiec.com)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
+Brand and major-category image fields store paths relative to the configured
+CDN (for example `brands/12-image%20(1).jpg`). Do not store a CDN origin or a
+leading slash in these fields. The website frontend is responsible for joining
+the relative path to its CDN URL.
 
-## License
+All CMS image uploads are written directly to the S3-compatible bucket that
+backs the configured CDN. The API requires `AWS_ACCESS_KEY_ID`,
+`AWS_SECRET_ACCESS_KEY`, `AWS_REGION`, `AWS_ENDPOINT`, `AWS_BUCKET_NAME`,
+`AWS_USER_NAME` and `AWS_CLOUDFRONT_URL` at startup. A successful upload keeps
+the relative object key in MySQL and returns its complete CDN URL to the CMS.
 
-Nest is [MIT licensed](LICENSE).
+## Commands
+
+```bash
+npm run start:dev       # watch mode
+npm run build           # production build
+npm run start:prod      # run dist/main.js
+npm run lint            # ESLint
+npm test -- --runInBand
+npm run test:e2e -- --runInBand
+```
+
+For production, build after pulling changes and restart the PM2 process. Apply
+new numbered SQL migrations before restarting code that depends on them.
