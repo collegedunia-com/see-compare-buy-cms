@@ -7,6 +7,7 @@ import { InjectModel } from '@nestjs/sequelize';
 import { Author } from '../authors/models/author.model';
 import { Brand } from '../brands/models/brand.model';
 import { CrudService } from '../common/crud.service';
+import { RootRouteSlugService } from '../country-sites/root-route-slug.service';
 import { MajorCategory } from '../major-category/models/major-category.model';
 import { MinorCategory } from '../minor-category/models/minor-category.model';
 import { Blog } from './models/blog.model';
@@ -25,6 +26,7 @@ export class BlogsService extends CrudService<Blog> {
     @InjectModel(MajorCategory) private readonly majors: typeof MajorCategory,
     @InjectModel(MinorCategory) private readonly minors: typeof MinorCategory,
     @InjectModel(Brand) private readonly brands: typeof Brand,
+    private readonly rootRoutes: RootRouteSlugService,
   ) {
     super(blogs, 'Blog', 'title');
   }
@@ -58,5 +60,6 @@ export class BlogsService extends CrudService<Blog> {
         'Activate the linked categories and brand before publishing this blog',
       );
     }
+    await this.rootRoutes.assertAvailableForContent(String(data.slug));
   }
 }

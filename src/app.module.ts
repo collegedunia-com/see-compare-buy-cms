@@ -22,6 +22,7 @@ import { FileManagerService } from './file-manager/file-manager.service';
 import { FileController } from './file-manager/file.controller';
 import { ActivityLogsModule } from './activity-logs/activity-logs.module';
 import { CmsExceptionFilter } from './errors/cms-exception.filter';
+import { CountrySitesModule } from './country-sites/country-sites.module';
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true, validate: validateEnv }),
@@ -38,6 +39,7 @@ import { CmsExceptionFilter } from './errors/cms-exception.filter';
     WebsiteUsersModule,
     HomeModule,
     ActivityLogsModule,
+    CountrySitesModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: AuthGuard },

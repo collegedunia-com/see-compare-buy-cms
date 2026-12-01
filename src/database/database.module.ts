@@ -12,6 +12,11 @@ import { SavedBlog } from '../blogs/models/saved-blog.model';
 import { WebsiteUser } from '../website-users/models/website-user.model';
 import { ActivityLog } from '../activity-logs/models/activity-logs.model';
 import { SavedBrand } from '../brands/models/saved-brand.model';
+import { CountrySite } from '../country-sites/models/country-site.model';
+import { CountrySiteBlog } from '../country-sites/models/country-site-blog.model';
+import { CountrySiteBrand } from '../country-sites/models/country-site-brand.model';
+import { CountrySiteMajorCategory } from '../country-sites/models/country-site-major-category.model';
+import { CountrySiteMinorCategory } from '../country-sites/models/country-site-minor-category.model';
 @Module({
   imports: [
     SequelizeModule.forRootAsync({
@@ -36,6 +41,11 @@ import { SavedBrand } from '../brands/models/saved-brand.model';
           WebsiteUser,
           ActivityLog,
           SavedBrand,
+          CountrySite,
+          CountrySiteMajorCategory,
+          CountrySiteMinorCategory,
+          CountrySiteBrand,
+          CountrySiteBlog,
         ],
         autoLoadModels: true,
         synchronize: false,
